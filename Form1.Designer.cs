@@ -41,20 +41,12 @@ partial class Form1
         buttonPanel.Controls.Add(disconnectButton);
         buttonPanel.Dock = DockStyle.Fill;
         buttonPanel.FlowDirection = FlowDirection.LeftToRight;
-        buttonPanel.Padding = new Padding(24);
+        buttonPanel.Padding = new Padding(0);
         buttonPanel.WrapContents = false;
+        connectButton.Margin = new Padding(2, 0, 2, 0);
+        disconnectButton.Margin = new Padding(2, 0, 2, 0);
 
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(280, 100);
-        Controls.Add(buttonPanel);
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        StartPosition = FormStartPosition.CenterScreen;
-        Text = "Kết nối SQL Server";
-
-        ResumeLayout(false);
-
 
         txtMaSinhVien = new TextBox();
         txtHoTen = new TextBox();
@@ -71,8 +63,6 @@ partial class Form1
         btnLuuDiem = new Button();
         btnXoaMonHoc = new Button();
         khungDanhSach = new SplitContainer();
-
-        SuspendLayout();
 
         Text = "Quản lý điểm sinh viên";
         StartPosition = FormStartPosition.CenterScreen;
@@ -211,15 +201,16 @@ partial class Form1
         var thanhTraCuu = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 6,
+            ColumnCount = 7,
             RowCount = 1,
             Padding = new Padding(0, 4, 0, 8),
         };
         thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 65));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
+        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
         thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
         thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
+        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
         thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         thanhTraCuu.Controls.Add(new Label
         {
@@ -241,13 +232,14 @@ partial class Form1
         cboSapXepDiem.Items.AddRange(["Điểm cao xuống thấp", "Điểm thấp lên cao"]);
         cboSapXepDiem.SelectedIndex = 0;
         thanhTraCuu.Controls.Add(cboSapXepDiem, 3, 0);
+        thanhTraCuu.Controls.Add(buttonPanel, 4, 0);
         var btnBoChon = new Button
         {
             Text = "Bỏ chọn / làm mới",
             Dock = DockStyle.Fill,
             Margin = new Padding(8, 0, 0, 0),
         };
-        thanhTraCuu.Controls.Add(btnBoChon, 4, 0);
+        thanhTraCuu.Controls.Add(btnBoChon, 5, 0);
         khungChinh.Controls.Add(thanhTraCuu, 0, 2);
 
         khungDanhSach.Dock = DockStyle.Fill;
