@@ -8,9 +8,12 @@ partial class Form1
 
     private TextBox studentIdTextBox = new();
     private TextBox studentNameTextBox = new();
-    private TextBox classNameTextBox = new();
+    private ComboBox classNameComboBox = new();
     private TextBox courseNameTextBox = new();
-    private TextBox scoreTextBox = new();
+    private TextBox attendanceScoreTextBox = new();
+    private TextBox midtermScoreTextBox = new();
+    private TextBox finalScoreTextBox = new();
+    private TextBox courseScoreTextBox = new();
     private TextBox searchTextBox = new();
     private Label statusLabel = new();
 
@@ -71,7 +74,7 @@ partial class Form1
             RowCount = 4,
         };
         mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
-        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 180));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 205));
         mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(mainLayout);
@@ -139,7 +142,8 @@ partial class Form1
 
         AddLabeledInput(studentFieldsLayout, "Mã SV:", studentIdTextBox, 0, 0);
         AddLabeledInput(studentFieldsLayout, "Họ tên:", studentNameTextBox, 2, 0);
-        AddLabeledInput(studentFieldsLayout, "Lớp:", classNameTextBox, 0, 1);
+        classNameComboBox.DropDownStyle = ComboBoxStyle.DropDown;
+        AddLabeledInput(studentFieldsLayout, "Lớp:", classNameComboBox, 0, 1);
 
         var studentActionsPanel = new FlowLayoutPanel
         {
@@ -171,17 +175,24 @@ partial class Form1
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
-            RowCount = 2,
+            RowCount = 4,
             Padding = new Padding(4),
         };
-        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
-        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
-        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-        gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
         gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         AddLabeledInput(gradeFieldsLayout, "Môn học:", courseNameTextBox, 0, 0);
-        AddLabeledInput(gradeFieldsLayout, "Điểm:", scoreTextBox, 2, 0);
+        AddLabeledInput(gradeFieldsLayout, "CC (10%):", attendanceScoreTextBox, 2, 0);
+        AddLabeledInput(gradeFieldsLayout, "GK (30%):", midtermScoreTextBox, 0, 1);
+        AddLabeledInput(gradeFieldsLayout, "CK (60%):", finalScoreTextBox, 2, 1);
+        AddLabeledInput(gradeFieldsLayout, "Điểm HP:", courseScoreTextBox, 0, 2);
+        courseScoreTextBox.ReadOnly = true;
+        courseScoreTextBox.TabStop = false;
 
         var gradeActionsPanel = new FlowLayoutPanel
         {
@@ -195,7 +206,7 @@ partial class Form1
         ConfigureButton(saveGradeButton, "Thêm / cập nhật điểm");
         ConfigureButton(deleteCourseButton, "Xóa môn");
         gradeActionsPanel.Controls.AddRange([saveGradeButton, deleteCourseButton]);
-        gradeFieldsLayout.Controls.Add(gradeActionsPanel, 0, 1);
+        gradeFieldsLayout.Controls.Add(gradeActionsPanel, 0, 3);
         gradeFieldsLayout.SetColumnSpan(gradeActionsPanel, 4);
         courseGroupBox.Controls.Add(gradeFieldsLayout);
         inputSplitContainer.Panel2.Controls.Add(courseGroupBox);
@@ -260,21 +271,30 @@ partial class Form1
         studentsGrid.Columns["Rank"]!.DataPropertyName = "Rank";
         studentsGrid.Columns.Add("Scholarship", "Học bổng");
         studentsGrid.Columns["Scholarship"]!.DataPropertyName = "Scholarship";
-        studentsGrid.Columns["StudentId"]!.FillWeight = 70;
-        studentsGrid.Columns["FullName"]!.FillWeight = 150;
-        studentsGrid.Columns["ClassName"]!.FillWeight = 70;
-        studentsGrid.Columns["CourseCount"]!.FillWeight = 65;
-        studentsGrid.Columns["AverageScore"]!.FillWeight = 90;
-        studentsGrid.Columns["Rank"]!.FillWeight = 70;
-        studentsGrid.Columns["Scholarship"]!.FillWeight = 90;
+        studentsGrid.Columns["StudentId"]!.FillWeight = 60;
+        studentsGrid.Columns["FullName"]!.FillWeight = 120;
+        studentsGrid.Columns["ClassName"]!.FillWeight = 60;
+        studentsGrid.Columns["CourseCount"]!.FillWeight = 50;
+        studentsGrid.Columns["AverageScore"]!.FillWeight = 80;
+        studentsGrid.Columns["Rank"]!.FillWeight = 55;
+        studentsGrid.Columns["Scholarship"]!.FillWeight = 80;
 
         // Component: các cột của bảng điểm
         gradesGrid.Columns.Add("CourseName", "Môn học");
         gradesGrid.Columns["CourseName"]!.DataPropertyName = "CourseName";
-        gradesGrid.Columns.Add("Score", "Điểm");
-        gradesGrid.Columns["Score"]!.DataPropertyName = "Score";
+        gradesGrid.Columns.Add("AttendanceScore", "Chuyên cần");
+        gradesGrid.Columns["AttendanceScore"]!.DataPropertyName = "AttendanceScore";
+        gradesGrid.Columns.Add("MidtermScore", "Giữa kỳ");
+        gradesGrid.Columns["MidtermScore"]!.DataPropertyName = "MidtermScore";
+        gradesGrid.Columns.Add("FinalScore", "Cuối kỳ");
+        gradesGrid.Columns["FinalScore"]!.DataPropertyName = "FinalScore";
+        gradesGrid.Columns.Add("CourseScore", "Điểm học phần");
+        gradesGrid.Columns["CourseScore"]!.DataPropertyName = "CourseScore";
         gradesGrid.Columns["CourseName"]!.FillWeight = 75;
-        gradesGrid.Columns["Score"]!.FillWeight = 25;
+        gradesGrid.Columns["AttendanceScore"]!.FillWeight = 55;
+        gradesGrid.Columns["MidtermScore"]!.FillWeight = 55;
+        gradesGrid.Columns["FinalScore"]!.FillWeight = 55;
+        gradesGrid.Columns["CourseScore"]!.FillWeight = 65;
 
         // Component: tiêu đề và nội dung của hai bảng
         var studentsSection = CreateGridSection(

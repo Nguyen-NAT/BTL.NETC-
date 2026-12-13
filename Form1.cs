@@ -9,14 +9,16 @@ public partial class Form1 : Form
     private const string ConnectionString =
         "Server=DESKTOP-PNS337E\\SQLEXPRESS;Database=TEST;Trusted_Connection=true;TrustServerCertificate=True;";
 
-    private SqlConnection? _connection;
-    private bool _loadingStudents;
-    private bool _loadingGrades;
+    private SqlConnection? _connection = null;
+    private BUS? _bus = null;
+    private bool _loadingStudents = false;
+    private bool _loadingGrades = false;
 
     public Form1()
     {
         InitializeComponent();
-        // Attach event handlers to buttons and controls
+
+        // khởi tạo các func cho từng nút 
         connectButton.Click += ConnectButton_Click;
         disconnectButton.Click += (_, _) => Disconnect();
 
@@ -26,8 +28,11 @@ public partial class Form1 : Form
         saveGradeButton.Click += SaveGrade;
         deleteCourseButton.Click += DeleteCourse;
         clearSelectionButton.Click += ClearSelectionAndRefresh;
+        attendanceScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
+        midtermScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
+        finalScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
 
-        // check mỗi lần chọn sinh viên trong studentsGrid, nếu không đang load dữ liệu thì load thông tin sinh viên và điểm của sinh viên đó
+        // check mỗi lần chọn sinh viên trong studentsGrid, nếu không đang load crud dữ liệu sinh viên thì load thông tin sinh viên và điểm của sinh viên đó
         studentsGrid.SelectionChanged += (_, _) =>
         {
             if (!_loadingStudents)
@@ -42,6 +47,8 @@ public partial class Form1 : Form
                 }
             }
         };
+
+        // check mỗi lần chọn môn học trong gradesGrid, nếu không đang load crud dữ liệu môn học thì load thông tin môn học và điểm của môn học đó
         gradesGrid.SelectionChanged += (_, _) =>
         {
             if (!_loadingGrades)
@@ -49,6 +56,8 @@ public partial class Form1 : Form
                 ShowSelectedGrade();
             }
         };
+
+        // mỗi lần thay đổi nội dung trong searchTextBox, nếu đang kết nối SQL Server thì load lại danh sách sinh viên
         searchTextBox.TextChanged += (_, _) =>
         {
             if (_connection is { State: ConnectionState.Open })
@@ -64,11 +73,19 @@ public partial class Form1 : Form
             }
         };
 
+        // khi khởi tạo form, các nút thao tác với cơ sở dữ liệu đều bị vô hiệu hóa cho đến khi kết nối với db
         SetDatabaseControlsEnabled(false);
     }
 
+
+
+
+    // kết nối SQL Server, nếu kết nối thành công thì tạo các bảng cần thiết và load danh sách sinh viên
+    // do đó khi sử dụng ở máy khác các table sẽ được tạo tự động nếu chưa tồn tại
+    // Quá tiện lợi, quá dễ dàng, Quality of Life.
     private async void ConnectButton_Click(object? sender, EventArgs e)
     {
+        // khi đang kết nối mọi thứ sẽ bị lock hết để đảm bảo db được kết nối hoàn toàn 
         SetDatabaseControlsEnabled(false);
         connectButton.Enabled = false;
         statusLabel.Text = "Đang kết nối SQL Server...";
@@ -77,8 +94,10 @@ public partial class Form1 : Form
         {
             _connection = new SqlConnection(ConnectionString);
             await _connection.OpenAsync();
-            await CreateTablesAsync();
+            _bus = new BUS(new DAL(_connection));
+            await _bus.InitializeAsync();
 
+            LoadClasses();
             LoadStudents();
             statusLabel.Text = "Đã kết nối SQL Server";
         }
@@ -86,6 +105,7 @@ public partial class Form1 : Form
         {
             _connection?.Dispose();
             _connection = null;
+            _bus = null;
             statusLabel.Text = "Kết nối SQL Server thất bại";
             MessageBox.Show(
                 exception.Message,
@@ -103,6 +123,7 @@ public partial class Form1 : Form
     {
         _connection?.Dispose();
         _connection = null;
+        _bus = null;
         connectButton.Enabled = true;
         disconnectButton.Enabled = false;
         SetDatabaseControlsEnabled(false);
@@ -112,97 +133,27 @@ public partial class Form1 : Form
         ClearGradeInputs();
         statusLabel.Text = "Đã ngắt kết nối SQL Server";
     }
-
+    
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _connection?.Dispose();
+        _bus = null;
         base.OnFormClosed(e);
     }
 
-    private async Task CreateTablesAsync()
+
+    private void LoadClasses(string? selectedClassName = null)
     {
-        const string query = """
-            IF OBJECT_ID(N'dbo.Students', N'U') IS NULL
-            BEGIN
-                CREATE TABLE dbo.Students
-                (
-                    StudentId NVARCHAR(50) NOT NULL PRIMARY KEY,
-                    FullName NVARCHAR(150) NOT NULL,
-                    ClassName NVARCHAR(100) NOT NULL
-                );
-            END;
-
-            IF OBJECT_ID(N'dbo.Courses', N'U') IS NULL
-            BEGIN
-                CREATE TABLE dbo.Courses
-                (
-                    CourseId INT IDENTITY(1,1) PRIMARY KEY,
-                    CourseName NVARCHAR(150) NOT NULL UNIQUE
-                );
-            END;
-
-            IF OBJECT_ID(N'dbo.Grades', N'U') IS NULL
-            BEGIN
-                CREATE TABLE dbo.Grades
-                (
-                    StudentId NVARCHAR(50) NOT NULL,
-                    CourseId INT NOT NULL,
-                    Score DECIMAL(4,2) NOT NULL CHECK (Score >= 0 AND Score <= 10),
-                    PRIMARY KEY (StudentId, CourseId),
-                    FOREIGN KEY (StudentId) REFERENCES dbo.Students(StudentId)
-                        ON UPDATE CASCADE ON DELETE CASCADE,
-                    FOREIGN KEY (CourseId) REFERENCES dbo.Courses(CourseId)
-                        ON DELETE CASCADE
-                );
-            END;
-            """;
-
-        using var command = new SqlCommand(query, GetOpenConnection());
-        await command.ExecuteNonQueryAsync();
+        classNameComboBox.DataSource = GetBus().LoadClasses();
+        classNameComboBox.DisplayMember = "ClassName";
+        classNameComboBox.ValueMember = "ClassId";
+        classNameComboBox.SelectedIndex = -1;
+        classNameComboBox.Text = selectedClassName ?? "";
     }
 
     private void LoadStudents(string? selectedStudentId = null, bool selectFirstRow = true)
     {
-        const string query = """
-            SELECT
-                s.StudentId,
-                s.FullName,
-                s.ClassName,
-                COUNT(g.CourseId) AS CourseCount,
-                CAST(AVG(g.Score) AS DECIMAL(4,2)) AS AverageScore,
-                CAST(N'' AS NVARCHAR(30)) AS [Rank],
-                CASE
-                    WHEN COUNT(g.CourseId) > 0
-                        AND AVG(g.Score) >= 8.5
-                        AND MIN(g.Score) >= 5.0
-                    THEN N'Đề xuất'
-                    ELSE N'Không đề xuất'
-                END AS Scholarship
-            FROM dbo.Students AS s
-            LEFT JOIN dbo.Grades AS g ON g.StudentId = s.StudentId
-            WHERE @SearchPattern = N'%%'
-                OR s.StudentId LIKE @SearchPattern
-                OR s.FullName LIKE @SearchPattern
-                OR s.ClassName LIKE @SearchPattern
-                OR EXISTS
-                (
-                    SELECT 1
-                    FROM dbo.Grades AS sg
-                    INNER JOIN dbo.Courses AS c ON c.CourseId = sg.CourseId
-                    WHERE sg.StudentId = s.StudentId
-                        AND c.CourseName LIKE @SearchPattern
-                )
-            GROUP BY s.StudentId, s.FullName, s.ClassName
-            ORDER BY
-                CASE WHEN COUNT(g.CourseId) = 0 THEN 1 ELSE 0 END,
-                AVG(g.Score) DESC;
-            """;
-
-        var students = new DataTable();
-        using var adapter = new SqlDataAdapter(query, GetOpenConnection());
-        adapter.SelectCommand!.Parameters.Add("@SearchPattern", SqlDbType.NVarChar, 4000).Value =
-            $"%{searchTextBox.Text.Trim()}%";
-        adapter.Fill(students);
+        var students = GetBus().LoadStudents(searchTextBox.Text);
 
         _loadingStudents = true;
         try
@@ -248,7 +199,7 @@ public partial class Form1 : Form
 
     private void LoadSelectedStudent()
     {
-        // Nếu không có hàng nào được chọn hoặc hàng hiện tại là hàng mới, xóa thông tin sinh viên và điểm
+        // Nếu không có hàng nào được chọn hoặc hàng hiện tại là hàng mới, xóa thông tin sinh viên và điểm ở UI 
         if (studentsGrid.CurrentRow is not { IsNewRow: false } row)
         {
             ClearStudentInputs();
@@ -259,27 +210,15 @@ public partial class Form1 : Form
             return;
         }
         // ngược lại lấy thông tin sinh viên từ hàng hiện tại và load điểm của sinh viên đó
-        studentIdTextBox.Text = Convert.ToString(row.Cells["StudentId"].Value) ?? "";
-        studentNameTextBox.Text = Convert.ToString(row.Cells["FullName"].Value) ?? "";
-        classNameTextBox.Text = Convert.ToString(row.Cells["ClassName"].Value) ?? "";
+        studentIdTextBox.Text = Convert.ToString(row.Cells["StudentId"].Value);
+        studentNameTextBox.Text = Convert.ToString(row.Cells["FullName"].Value); // ?? "";
+        classNameComboBox.Text = Convert.ToString(row.Cells["ClassName"].Value) ?? "";
         LoadGrades(studentIdTextBox.Text);
     }
 
     private void LoadGrades(string studentId)
     {
-        const string query = """
-            SELECT c.CourseName, g.Score
-            FROM dbo.Grades AS g
-            INNER JOIN dbo.Courses AS c ON c.CourseId = g.CourseId
-            WHERE g.StudentId = @StudentId
-            ORDER BY c.CourseName;
-            """;
-
-        var grades = new DataTable();
-        using var adapter = new SqlDataAdapter(query, GetOpenConnection());
-        adapter.SelectCommand!.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value =
-            studentId;
-        adapter.Fill(grades);
+        var grades = GetBus().LoadGrades(studentId);
 
         _loadingGrades = true;
         try
@@ -306,9 +245,28 @@ public partial class Form1 : Form
 
         var row = gradesGrid.SelectedRows[0];
         courseNameTextBox.Text = Convert.ToString(row.Cells["CourseName"].Value) ?? "";
-        scoreTextBox.Text = Convert.ToString(
-            row.Cells["Score"].Value,
+        attendanceScoreTextBox.Text = Convert.ToString(
+            row.Cells["AttendanceScore"].Value,
             CultureInfo.CurrentCulture) ?? "";
+        midtermScoreTextBox.Text = Convert.ToString(
+            row.Cells["MidtermScore"].Value,
+            CultureInfo.CurrentCulture) ?? "";
+        finalScoreTextBox.Text = Convert.ToString(
+            row.Cells["FinalScore"].Value,
+            CultureInfo.CurrentCulture) ?? "";
+        courseScoreTextBox.Text = Convert.ToString(
+            row.Cells["CourseScore"].Value,
+            CultureInfo.CurrentCulture) ?? "";
+    }
+
+    private void ScoreTextBox_TextChanged(object? sender, EventArgs e)
+    {
+        var courseScore = GetBus().CalculateCourseScore(
+            attendanceScoreTextBox.Text,
+            midtermScoreTextBox.Text,
+            finalScoreTextBox.Text);
+        courseScoreTextBox.Text =
+            courseScore?.ToString("0.00", CultureInfo.CurrentCulture) ?? "";
     }
 
     private async void AddStudent(object? sender, EventArgs e)
@@ -316,19 +274,12 @@ public partial class Form1 : Form
         SetDatabaseControlsEnabled(false);
         try
         {
-            if (!ReadStudentInputs(out var studentId, out var fullName, out var className))
-            {
-                return;
-            }
+            var studentId = studentIdTextBox.Text.Trim();
+            var fullName = studentNameTextBox.Text.Trim();
+            var className = classNameComboBox.Text.Trim();
+            await GetBus().AddStudentAsync(studentId, fullName, className);
 
-            const string query = """
-                INSERT INTO dbo.Students (StudentId, FullName, ClassName)
-                VALUES (@StudentId, @FullName, @ClassName);
-                """;
-            using var command = new SqlCommand(query, GetOpenConnection());
-            AddStudentParameters(command, studentId, fullName, className);
-            await command.ExecuteNonQueryAsync();
-
+            LoadClasses(className);
             LoadStudents(studentId);
             statusLabel.Text = "Đã thêm sinh viên";
         }
@@ -354,22 +305,16 @@ public partial class Form1 : Form
                 return;
             }
 
-            if (!ReadStudentInputs(out var studentId, out var fullName, out var className))
-            {
-                return;
-            }
+            var studentId = studentIdTextBox.Text.Trim();
+            var fullName = studentNameTextBox.Text.Trim();
+            var className = classNameComboBox.Text.Trim();
+            await GetBus().UpdateStudentAsync(
+                originalStudentId,
+                studentId,
+                fullName,
+                className);
 
-            const string query = """
-                UPDATE dbo.Students
-                SET StudentId = @StudentId, FullName = @FullName, ClassName = @ClassName
-                WHERE StudentId = @OriginalStudentId;
-                """;
-            using var command = new SqlCommand(query, GetOpenConnection());
-            AddStudentParameters(command, studentId, fullName, className);
-            command.Parameters.Add("@OriginalStudentId", SqlDbType.NVarChar, 50).Value =
-                originalStudentId;
-            await command.ExecuteNonQueryAsync();
-
+            LoadClasses(className);
             LoadStudents(studentId);
             statusLabel.Text = "Đã cập nhật sinh viên";
         }
@@ -404,11 +349,7 @@ public partial class Form1 : Form
                 return;
             }
 
-            using var command = new SqlCommand(
-                "DELETE FROM dbo.Students WHERE StudentId = @StudentId;",
-                GetOpenConnection());
-            command.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value = studentId;
-            await command.ExecuteNonQueryAsync();
+            await GetBus().DeleteStudentAsync(studentId);
 
             LoadStudents();
             statusLabel.Text = "Đã xóa sinh viên";
@@ -431,61 +372,18 @@ public partial class Form1 : Form
             // xử lý điểm 1.1 và 1,1 như nhau và thành 1.1, vì vậy thay dấu phẩy bằng dấu chấm trước khi parse
             var studentId = GetSelectedStudentId();
             var courseName = courseNameTextBox.Text.Trim();
-            var scoreText = scoreTextBox.Text.Trim().Replace(',', '.');
-
             if (studentId is null)
             {
                 statusLabel.Text = "Vui lòng chọn sinh viên trước khi lưu điểm";
                 return;
             }
 
-            if (courseName.Length == 0 || courseName.Length > 150)
-            {
-                statusLabel.Text = "Tên môn học không hợp lệ";
-                return;
-            }
-
-            if (!decimal.TryParse(
-                    scoreText,
-                    NumberStyles.Number,
-                    CultureInfo.InvariantCulture,
-                    out var score)
-                || score is < 0 or > 10)
-            {
-                statusLabel.Text = "Điểm phải là số từ 0 đến 10";
-                return;
-            }
-
-            const string query = """
-                IF NOT EXISTS (SELECT 1 FROM dbo.Courses WHERE CourseName = @CourseName)
-                    INSERT INTO dbo.Courses (CourseName) VALUES (@CourseName);
-
-                DECLARE @CourseId INT;
-                SELECT @CourseId = CourseId
-                FROM dbo.Courses
-                WHERE CourseName = @CourseName;
-
-                IF EXISTS
-                (
-                    SELECT 1 FROM dbo.Grades
-                    WHERE StudentId = @StudentId AND CourseId = @CourseId
-                )
-                    UPDATE dbo.Grades
-                    SET Score = @Score
-                    WHERE StudentId = @StudentId AND CourseId = @CourseId;
-                ELSE
-                    INSERT INTO dbo.Grades (StudentId, CourseId, Score)
-                    VALUES (@StudentId, @CourseId, @Score);
-                """;
-
-            using var command = new SqlCommand(query, GetOpenConnection());
-            command.Parameters.Add("@CourseName", SqlDbType.NVarChar, 150).Value = courseName;
-            command.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value = studentId;
-            var scoreParameter = command.Parameters.Add("@Score", SqlDbType.Decimal);
-            scoreParameter.Precision = 4;
-            scoreParameter.Scale = 2;
-            scoreParameter.Value = score;
-            await command.ExecuteNonQueryAsync();
+            await GetBus().SaveGradeAsync(
+                studentId,
+                courseName,
+                attendanceScoreTextBox.Text,
+                midtermScoreTextBox.Text,
+                finalScoreTextBox.Text);
 
             LoadStudents(studentId);
             statusLabel.Text = "Đã lưu điểm môn học";
@@ -529,24 +427,7 @@ public partial class Form1 : Form
                 return;
             }
 
-            const string query = """
-                DELETE g
-                FROM dbo.Grades AS g
-                INNER JOIN dbo.Courses AS c ON c.CourseId = g.CourseId
-                WHERE g.StudentId = @StudentId AND c.CourseName = @CourseName;
-
-                DELETE c
-                FROM dbo.Courses AS c
-                WHERE c.CourseName = @CourseName
-                    AND NOT EXISTS
-                    (
-                        SELECT 1 FROM dbo.Grades WHERE CourseId = c.CourseId
-                    );
-                """;
-            using var command = new SqlCommand(query, GetOpenConnection());
-            command.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value = studentId;
-            command.Parameters.Add("@CourseName", SqlDbType.NVarChar, 150).Value = courseName;
-            await command.ExecuteNonQueryAsync();
+            await GetBus().DeleteCourseGradeAsync(studentId, courseName);
 
             LoadStudents(studentId);
             statusLabel.Text = "Đã xóa điểm môn học";
@@ -586,6 +467,12 @@ public partial class Form1 : Form
 
     private void ShowDatabaseError(Exception exception)
     {
+        if (exception is ArgumentException)
+        {
+            statusLabel.Text = exception.Message;
+            return;
+        }
+
         statusLabel.Text = "Thao tác với dữ liệu thất bại";
         MessageBox.Show(
             exception.Message,
@@ -594,44 +481,14 @@ public partial class Form1 : Form
             MessageBoxIcon.Error);
     }
 
-    private SqlConnection GetOpenConnection()
+    private BUS GetBus()
     {
-        if (_connection is { State: ConnectionState.Open } connection)
+        if (_bus is not null)
         {
-            return connection;
+            return _bus;
         }
 
         throw new InvalidOperationException("Vui lòng kết nối SQL Server trước.");
-    }
-    
-    private bool ReadStudentInputs(
-        out string studentId,
-        out string fullName,
-        out string className)
-    {
-        // lấy dữ liệu từ các TextBox và loại bỏ khoảng trắng ở đầu và cuối
-        studentId = studentIdTextBox.Text.Trim();
-        fullName = studentNameTextBox.Text.Trim();
-        className = classNameTextBox.Text.Trim();
-            // nếu bỏ trống bất kỳ
-        if (studentId.Length == 0 || fullName.Length == 0 || className.Length == 0)
-        {
-            statusLabel.Text = "Mã SV, họ tên và lớp là bắt buộc";
-            return false;
-        }
-        
-        return true;
-    }
-
-    private static void AddStudentParameters(
-        SqlCommand command,
-        string studentId,
-        string fullName,
-        string className)
-    {
-        command.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value = studentId;
-        command.Parameters.Add("@FullName", SqlDbType.NVarChar, 150).Value = fullName;
-        command.Parameters.Add("@ClassName", SqlDbType.NVarChar, 100).Value = className;
     }
 
     private string? GetSelectedStudentId()
@@ -652,9 +509,12 @@ public partial class Form1 : Form
         disconnectButton.Enabled = enabled && _connection is { State: ConnectionState.Open };
         studentIdTextBox.Enabled = enabled;
         studentNameTextBox.Enabled = enabled;
-        classNameTextBox.Enabled = enabled;
+        classNameComboBox.Enabled = enabled;
         courseNameTextBox.Enabled = enabled;
-        scoreTextBox.Enabled = enabled;
+        attendanceScoreTextBox.Enabled = enabled;
+        midtermScoreTextBox.Enabled = enabled;
+        finalScoreTextBox.Enabled = enabled;
+        courseScoreTextBox.Enabled = enabled;
         addStudentButton.Enabled = enabled;
         updateStudentButton.Enabled = enabled;
         deleteStudentButton.Enabled = enabled;
@@ -670,12 +530,16 @@ public partial class Form1 : Form
     {
         studentIdTextBox.Clear();
         studentNameTextBox.Clear();
-        classNameTextBox.Clear();
+        classNameComboBox.SelectedIndex = -1;
+        classNameComboBox.Text = "";
     }
 
     private void ClearGradeInputs()
     {
         courseNameTextBox.Clear();
-        scoreTextBox.Clear();
+        attendanceScoreTextBox.Clear();
+        midtermScoreTextBox.Clear();
+        finalScoreTextBox.Clear();
+        courseScoreTextBox.Clear();
     }
 }
