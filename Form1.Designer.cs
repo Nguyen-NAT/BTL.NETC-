@@ -15,6 +15,8 @@ partial class Form1
     private TextBox finalScoreTextBox = new();
     private TextBox courseScoreTextBox = new();
     private TextBox searchTextBox = new();
+
+    
     private Label statusLabel = new();
 
 

@@ -14,6 +14,7 @@ internal sealed class BUS
 
     public Task InitializeAsync()
     {
+        // tạo các bảng(table của sql) nếu chưa tồn tại
         return _dal.CreateTablesAsync();
     }
 

@@ -12,6 +12,8 @@ internal sealed class DAL
         _connection = connection;
     }
 
+
+    // function này sẽ tạo các bảng nếu chưa tồn tại, hoặc cập nhật các bảng nếu có thay đổi về cấu trúc
     public async Task CreateTablesAsync()
     {
         const string query = """
@@ -35,6 +37,7 @@ internal sealed class DAL
                 );
             END
             ELSE IF COL_LENGTH(N'dbo.Students', N'ClassId') IS NULL
+
             BEGIN
                 EXEC(N'
                     INSERT INTO dbo.Classes (ClassName)
@@ -62,6 +65,7 @@ internal sealed class DAL
             END;
 
             IF OBJECT_ID(N'dbo.Courses', N'U') IS NULL
+
             BEGIN
                 CREATE TABLE dbo.Courses
                 (
@@ -71,6 +75,7 @@ internal sealed class DAL
             END;
 
             IF OBJECT_ID(N'dbo.Grades', N'U') IS NULL
+
             BEGIN
                 CREATE TABLE dbo.Grades
                 (
@@ -94,6 +99,7 @@ internal sealed class DAL
                 );
             END
             ELSE IF COL_LENGTH(N'dbo.Grades', N'AttendanceScore') IS NULL
+
             BEGIN
                 DECLARE @ScoreConstraint SYSNAME;
                 SELECT @ScoreConstraint = name
@@ -145,8 +151,10 @@ internal sealed class DAL
         await command.ExecuteNonQueryAsync();
     }
 
+    // function này sẽ load danh sách các lớp học từ bảng Classes   
     public DataTable LoadClasses()
     {
+        // chỉ là query đơn giảm lấy hết các lớp học từ bảng Classes, sắp xếp theo tên lớp  và trả kết quả dưới dạng DataTable
         const string query = """
             SELECT ClassId, ClassName
             FROM dbo.Classes

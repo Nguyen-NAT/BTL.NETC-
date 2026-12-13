@@ -97,6 +97,7 @@ public partial class Form1 : Form
             _bus = new BUS(new DAL(_connection));
             await _bus.InitializeAsync();
 
+            // lấy danh sách lớp và sinh viên từ db để load vào combobox và datagridview
             LoadClasses();
             LoadStudents();
             statusLabel.Text = "Đã kết nối SQL Server";
