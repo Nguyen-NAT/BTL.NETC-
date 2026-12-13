@@ -2,33 +2,40 @@
 
 partial class Form1
 {
-    private Button connectButton;
-    private Button disconnectButton;
+    // for connecting database
+    private Button connectButton = new();
+    private Button disconnectButton = new();
 
-    private TextBox txtMaSinhVien = null!;
-    private TextBox txtHoTen = null!;
-    private TextBox txtLop = null!;
-    private TextBox txtMonHoc = null!;
-    private TextBox txtDiem = null!;
-    private TextBox txtTraCuu = null!;
-    private ComboBox cboSapXepDiem = null!;
-    private DataGridView dgvSinhVien = null!;
-    private DataGridView dgvDiem = null!;
-    private Button btnThemSinhVien = null!;
-    private Button btnCapNhatSinhVien = null!;
-    private Button btnXoaSinhVien = null!;
-    private Button btnLuuDiem = null!;
-    private Button btnXoaMonHoc = null!;
-    private SplitContainer khungDanhSach = null!;
+    private TextBox studentIdTextBox = new();
+    private TextBox studentNameTextBox = new();
+    private TextBox classNameTextBox = new();
+    private TextBox courseNameTextBox = new();
+    private TextBox scoreTextBox = new();
+    private TextBox searchTextBox = new();
+    private Label statusLabel = new();
+
+
+    private DataGridView studentsGrid = new();
+    private DataGridView gradesGrid = new();
+
+
+    private Button addStudentButton = new();
+    private Button updateStudentButton = new();
+    private Button deleteStudentButton = new();
+    private Button saveGradeButton = new();
+    private Button deleteCourseButton = new();
+    private Button clearSelectionButton = new();
+
+    //chia danh sách sinh viên và bảng điểm
+    private SplitContainer dataSplitContainer = new();
 
     private void InitializeComponent()
     {
-        connectButton = new Button();
-        disconnectButton = new Button();
-        var buttonPanel = new FlowLayoutPanel();
+        var connectionButtonPanel = new FlowLayoutPanel();
 
         SuspendLayout();
 
+        //nhóm nút kết nối đến db
         connectButton.AutoSize = true;
         connectButton.Text = "Kết nối";
 
@@ -36,33 +43,18 @@ partial class Form1
         disconnectButton.Enabled = false;
         disconnectButton.Text = "Ngắt kết nối";
 
-        buttonPanel.AutoSize = true;
-        buttonPanel.Controls.Add(connectButton);
-        buttonPanel.Controls.Add(disconnectButton);
-        buttonPanel.Dock = DockStyle.Fill;
-        buttonPanel.FlowDirection = FlowDirection.LeftToRight;
-        buttonPanel.Padding = new Padding(0);
-        buttonPanel.WrapContents = false;
+        connectionButtonPanel.AutoSize = true;
+        connectionButtonPanel.Controls.Add(connectButton);
+        connectionButtonPanel.Controls.Add(disconnectButton);
+        connectionButtonPanel.Dock = DockStyle.Fill;
+        connectionButtonPanel.FlowDirection = FlowDirection.LeftToRight;
+        connectionButtonPanel.Padding = new Padding(0);
+        connectionButtonPanel.WrapContents = false;
         connectButton.Margin = new Padding(2, 0, 2, 0);
         disconnectButton.Margin = new Padding(2, 0, 2, 0);
 
+        // Component: cửa sổ chính
         AutoScaleMode = AutoScaleMode.Font;
-
-        txtMaSinhVien = new TextBox();
-        txtHoTen = new TextBox();
-        txtLop = new TextBox();
-        txtMonHoc = new TextBox();
-        txtDiem = new TextBox();
-        txtTraCuu = new TextBox();
-        cboSapXepDiem = new ComboBox();
-        dgvSinhVien = new DataGridView();
-        dgvDiem = new DataGridView();
-        btnThemSinhVien = new Button();
-        btnCapNhatSinhVien = new Button();
-        btnXoaSinhVien = new Button();
-        btnLuuDiem = new Button();
-        btnXoaMonHoc = new Button();
-        khungDanhSach = new SplitContainer();
 
         Text = "Quản lý điểm sinh viên";
         StartPosition = FormStartPosition.CenterScreen;
@@ -70,28 +62,30 @@ partial class Form1
         Size = new Size(1250, 820);
         Font = new Font("Segoe UI", 9F);
 
-        var khungChinh = new TableLayoutPanel
+        // Component: bố cục chính
+        var mainLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             Padding = new Padding(16),
             ColumnCount = 1,
             RowCount = 4,
         };
-        khungChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
-        khungChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 180));
-        khungChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        khungChinh.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Controls.Add(khungChinh);
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 180));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        Controls.Add(mainLayout);
 
-        var phanDau = new TableLayoutPanel
+        // Component: tiêu đề và mô tả
+        var headerLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
         };
-        phanDau.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
-        phanDau.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
-        phanDau.Controls.Add(new Label
+        headerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+        headerLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
+        headerLayout.Controls.Add(new Label
         {
             Text = "QUẢN LÝ ĐIỂM SINH VIÊN",
             Dock = DockStyle.Fill,
@@ -99,245 +93,270 @@ partial class Form1
             ForeColor = Color.FromArgb(31, 78, 121),
             TextAlign = ContentAlignment.MiddleLeft,
         }, 0, 0);
-        phanDau.Controls.Add(new Label
+        headerLayout.Controls.Add(new Label
         {
             Text = "Học bổng đề xuất: điểm trung bình từ 8,5 trở lên và không có môn dưới 5,0.",
             Dock = DockStyle.Fill,
             ForeColor = Color.FromArgb(80, 80, 80),
             TextAlign = ContentAlignment.MiddleLeft,
         }, 0, 1);
-        khungChinh.Controls.Add(phanDau, 0, 0);
+        mainLayout.Controls.Add(headerLayout, 0, 0);
 
-        var khuNhapLieu = new TableLayoutPanel
+        // Component: thanh kéo điều chỉnh độ rộng hai khu vực nhập liệu
+        var inputSplitContainer = new SplitContainer
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 1,
+            Orientation = Orientation.Vertical,
+            Size = new Size(1200, 168),
+            SplitterDistance = 660,
+            Panel1MinSize = 380,
+            Panel2MinSize = 300,
             Padding = new Padding(0, 4, 0, 8),
         };
-        khuNhapLieu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-        khuNhapLieu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-        khungChinh.Controls.Add(khuNhapLieu, 0, 1);
+        mainLayout.Controls.Add(inputSplitContainer, 0, 1);
 
-        var nhomSinhVien = new GroupBox
+        // Component: thông tin sinh viên và các nút thao tác
+        var studentGroupBox = new GroupBox
         {
             Text = "Thông tin sinh viên",
             Dock = DockStyle.Fill,
             Padding = new Padding(10),
         };
-        var truongSinhVien = new TableLayoutPanel
+        var studentFieldsLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
             RowCount = 3,
             Padding = new Padding(4),
         };
-        truongSinhVien.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
-        truongSinhVien.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        truongSinhVien.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
-        truongSinhVien.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        for (int i = 0; i < 3; i++)
-        {
-            truongSinhVien.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33F));
-        }
+        studentFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        studentFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        studentFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+        studentFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        studentFieldsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        studentFieldsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        studentFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        ThemTruongNhap(truongSinhVien, "Mã SV:", txtMaSinhVien, 0, 0);
-        ThemTruongNhap(truongSinhVien, "Họ tên:", txtHoTen, 2, 0);
-        ThemTruongNhap(truongSinhVien, "Lớp:", txtLop, 0, 1);
+        AddLabeledInput(studentFieldsLayout, "Mã SV:", studentIdTextBox, 0, 0);
+        AddLabeledInput(studentFieldsLayout, "Họ tên:", studentNameTextBox, 2, 0);
+        AddLabeledInput(studentFieldsLayout, "Lớp:", classNameTextBox, 0, 1);
 
-        var nhomNutSinhVien = new FlowLayoutPanel
+        var studentActionsPanel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Anchor = AnchorStyles.Left | AnchorStyles.Bottom,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            AutoSize = false,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = new Padding(0),
         };
-        CauHinhNut(btnThemSinhVien, "Thêm sinh viên");
-        CauHinhNut(btnCapNhatSinhVien, "Cập nhật");
-        CauHinhNut(btnXoaSinhVien, "Xóa sinh viên");
-        nhomNutSinhVien.Controls.AddRange(
-            [btnThemSinhVien, btnCapNhatSinhVien, btnXoaSinhVien]);
-        truongSinhVien.Controls.Add(nhomNutSinhVien, 0, 2);
-        truongSinhVien.SetColumnSpan(nhomNutSinhVien, 4);
-        nhomSinhVien.Controls.Add(truongSinhVien);
-        khuNhapLieu.Controls.Add(nhomSinhVien, 0, 0);
+        ConfigureButton(addStudentButton, "Thêm sinh viên");
+        ConfigureButton(updateStudentButton, "Cập nhật");
+        ConfigureButton(deleteStudentButton, "Xóa sinh viên");
+        studentActionsPanel.Controls.AddRange(
+            [addStudentButton, updateStudentButton, deleteStudentButton]);
+        studentFieldsLayout.Controls.Add(studentActionsPanel, 0, 2);
+        studentFieldsLayout.SetColumnSpan(studentActionsPanel, 4);
+        studentGroupBox.Controls.Add(studentFieldsLayout);
+        inputSplitContainer.Panel1.Controls.Add(studentGroupBox);
 
-        var nhomMonHoc = new GroupBox
+        // Component: nhập môn học, điểm và các nút thao tác
+        var courseGroupBox = new GroupBox
         {
             Text = "Môn học và điểm",
             Dock = DockStyle.Fill,
             Padding = new Padding(10),
         };
-        var truongDiem = new TableLayoutPanel
+        var gradeFieldsLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 4,
             RowCount = 2,
             Padding = new Padding(4),
         };
-        truongDiem.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
-        truongDiem.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-        truongDiem.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
-        truongDiem.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-        truongDiem.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        truongDiem.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        ThemTruongNhap(truongDiem, "Môn học:", txtMonHoc, 0, 0);
-        ThemTruongNhap(truongDiem, "Điểm:", txtDiem, 2, 0);
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
+        gradeFieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+        gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        AddLabeledInput(gradeFieldsLayout, "Môn học:", courseNameTextBox, 0, 0);
+        AddLabeledInput(gradeFieldsLayout, "Điểm:", scoreTextBox, 2, 0);
 
-        var nhomNutDiem = new FlowLayoutPanel
+        var gradeActionsPanel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Anchor = AnchorStyles.Left | AnchorStyles.Bottom,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Margin = new Padding(0),
         };
-        CauHinhNut(btnLuuDiem, "Thêm / cập nhật điểm");
-        CauHinhNut(btnXoaMonHoc, "Xóa môn");
-        nhomNutDiem.Controls.AddRange([btnLuuDiem, btnXoaMonHoc]);
-        truongDiem.Controls.Add(nhomNutDiem, 0, 1);
-        truongDiem.SetColumnSpan(nhomNutDiem, 4);
-        nhomMonHoc.Controls.Add(truongDiem);
-        khuNhapLieu.Controls.Add(nhomMonHoc, 1, 0);
+        ConfigureButton(saveGradeButton, "Thêm / cập nhật điểm");
+        ConfigureButton(deleteCourseButton, "Xóa môn");
+        gradeActionsPanel.Controls.AddRange([saveGradeButton, deleteCourseButton]);
+        gradeFieldsLayout.Controls.Add(gradeActionsPanel, 0, 1);
+        gradeFieldsLayout.SetColumnSpan(gradeActionsPanel, 4);
+        courseGroupBox.Controls.Add(gradeFieldsLayout);
+        inputSplitContainer.Panel2.Controls.Add(courseGroupBox);
 
-        var thanhTraCuu = new TableLayoutPanel
+        // Component: tra cứu, sắp xếp và kết nối
+        var searchLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 7,
+            ColumnCount = 5,
             RowCount = 1,
             Padding = new Padding(0, 4, 0, 8),
         };
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 65));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
-        thanhTraCuu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        thanhTraCuu.Controls.Add(new Label
+        searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 65));
+        searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 230));
+        searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
+        searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+        searchLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        searchLayout.Controls.Add(new Label
         {
             Text = "Tra cứu:",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
         }, 0, 0);
-        txtTraCuu.Dock = DockStyle.Fill;
-        txtTraCuu.PlaceholderText = "Mã SV, họ tên, lớp hoặc môn học...";
-        thanhTraCuu.Controls.Add(txtTraCuu, 1, 0);
-        thanhTraCuu.Controls.Add(new Label
-        {
-            Text = "Sắp xếp điểm:",
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
-        }, 2, 0);
-        cboSapXepDiem.Dock = DockStyle.Fill;
-        cboSapXepDiem.DropDownStyle = ComboBoxStyle.DropDownList;
-        cboSapXepDiem.Items.AddRange(["Điểm cao xuống thấp", "Điểm thấp lên cao"]);
-        cboSapXepDiem.SelectedIndex = 0;
-        thanhTraCuu.Controls.Add(cboSapXepDiem, 3, 0);
-        thanhTraCuu.Controls.Add(buttonPanel, 4, 0);
-        var btnBoChon = new Button
-        {
-            Text = "Bỏ chọn / làm mới",
-            Dock = DockStyle.Fill,
-            Margin = new Padding(8, 0, 0, 0),
-        };
-        thanhTraCuu.Controls.Add(btnBoChon, 5, 0);
-        khungChinh.Controls.Add(thanhTraCuu, 0, 2);
+        searchTextBox.Dock = DockStyle.Fill;
+        searchTextBox.PlaceholderText = "Mã SV, họ tên, lớp hoặc môn học...";
+        searchLayout.Controls.Add(searchTextBox, 1, 0);
+        searchLayout.Controls.Add(connectionButtonPanel, 2, 0);
+        clearSelectionButton.Text = "Bỏ chọn / làm mới";
+        clearSelectionButton.Dock = DockStyle.Fill;
+        clearSelectionButton.Margin = new Padding(8, 0, 0, 0);
+        searchLayout.Controls.Add(clearSelectionButton, 3, 0);
+        statusLabel.Dock = DockStyle.Fill;
+        statusLabel.AutoEllipsis = true;
+        statusLabel.TextAlign = ContentAlignment.MiddleRight;
+        statusLabel.ForeColor = Color.FromArgb(80, 80, 80);
+        statusLabel.Margin = new Padding(6, 0, 2, 0);
+        searchLayout.Controls.Add(statusLabel, 4, 0);
+        mainLayout.Controls.Add(searchLayout, 0, 2);
 
-        khungDanhSach.Dock = DockStyle.Fill;
-        khungDanhSach.Orientation = Orientation.Horizontal;
-        CauHinhBang(dgvSinhVien);
-        CauHinhBang(dgvDiem);
-        dgvSinhVien.Columns.Add("MaSinhVien", "Mã SV");
-        dgvSinhVien.Columns.Add("HoTen", "Họ tên");
-        dgvSinhVien.Columns.Add("Lop", "Lớp");
-        dgvSinhVien.Columns.Add("SoMon", "Số môn");
-        dgvSinhVien.Columns.Add("DiemTrungBinh", "Điểm trung bình");
-        dgvSinhVien.Columns.Add("XepHang", "Xếp hạng");
-        dgvSinhVien.Columns.Add("HocBong", "Học bổng");
-        dgvSinhVien.Columns["MaSinhVien"]!.FillWeight = 70;
-        dgvSinhVien.Columns["HoTen"]!.FillWeight = 150;
-        dgvSinhVien.Columns["Lop"]!.FillWeight = 70;
-        dgvSinhVien.Columns["SoMon"]!.FillWeight = 65;
-        dgvSinhVien.Columns["DiemTrungBinh"]!.FillWeight = 90;
-        dgvSinhVien.Columns["XepHang"]!.FillWeight = 70;
-        dgvSinhVien.Columns["HocBong"]!.FillWeight = 90;
+        // Component: bảng sinh viên bên trái và bảng điểm bên phải
+        dataSplitContainer.Dock = DockStyle.Fill;
+        dataSplitContainer.Orientation = Orientation.Vertical;
+        dataSplitContainer.Size = new Size(1600, 600);
+        dataSplitContainer.SplitterDistance = 700;
 
-        dgvDiem.Columns.Add("MonHoc", "Môn học");
-        dgvDiem.Columns.Add("Diem", "Điểm");
-        dgvDiem.Columns["MonHoc"]!.FillWeight = 75;
-        dgvDiem.Columns["Diem"]!.FillWeight = 25;
+        ConfigureGrid(studentsGrid);
+        ConfigureGrid(gradesGrid);
+        studentsGrid.AutoGenerateColumns = false;
+        gradesGrid.AutoGenerateColumns = false;
 
-        var bangSinhVien = TaoKhungBang("Danh sách sinh viên (xếp theo điểm trung bình)", dgvSinhVien);
-        var bangDiem = TaoKhungBang("Bảng điểm môn học của sinh viên đang chọn", dgvDiem);
-        khungDanhSach.Panel1.Controls.Add(bangSinhVien);
-        khungDanhSach.Panel2.Controls.Add(bangDiem);
-        khungChinh.Controls.Add(khungDanhSach, 0, 3);
+        studentsGrid.Columns.Add("StudentId", "Mã SV");
+        studentsGrid.Columns["StudentId"]!.DataPropertyName = "StudentId";
+        studentsGrid.Columns.Add("FullName", "Họ tên");
+        studentsGrid.Columns["FullName"]!.DataPropertyName = "FullName";
+        studentsGrid.Columns.Add("ClassName", "Lớp");
+        studentsGrid.Columns["ClassName"]!.DataPropertyName = "ClassName";
+        studentsGrid.Columns.Add("CourseCount", "Số môn");
+        studentsGrid.Columns["CourseCount"]!.DataPropertyName = "CourseCount";
+        studentsGrid.Columns.Add("AverageScore", "Điểm trung bình");
+        studentsGrid.Columns["AverageScore"]!.DataPropertyName = "AverageScore";
+        studentsGrid.Columns.Add("Rank", "Xếp hạng");
+        studentsGrid.Columns["Rank"]!.DataPropertyName = "Rank";
+        studentsGrid.Columns.Add("Scholarship", "Học bổng");
+        studentsGrid.Columns["Scholarship"]!.DataPropertyName = "Scholarship";
+        studentsGrid.Columns["StudentId"]!.FillWeight = 70;
+        studentsGrid.Columns["FullName"]!.FillWeight = 150;
+        studentsGrid.Columns["ClassName"]!.FillWeight = 70;
+        studentsGrid.Columns["CourseCount"]!.FillWeight = 65;
+        studentsGrid.Columns["AverageScore"]!.FillWeight = 90;
+        studentsGrid.Columns["Rank"]!.FillWeight = 70;
+        studentsGrid.Columns["Scholarship"]!.FillWeight = 90;
+
+        // Component: các cột của bảng điểm
+        gradesGrid.Columns.Add("CourseName", "Môn học");
+        gradesGrid.Columns["CourseName"]!.DataPropertyName = "CourseName";
+        gradesGrid.Columns.Add("Score", "Điểm");
+        gradesGrid.Columns["Score"]!.DataPropertyName = "Score";
+        gradesGrid.Columns["CourseName"]!.FillWeight = 75;
+        gradesGrid.Columns["Score"]!.FillWeight = 25;
+
+        // Component: tiêu đề và nội dung của hai bảng
+        var studentsSection = CreateGridSection(
+            "Danh sách sinh viên",
+            studentsGrid);
+
+        var gradesSection = CreateGridSection(
+            "Bảng điểm môn học của sinh viên đang chọn",
+            gradesGrid);
+
+        dataSplitContainer.Panel1.Controls.Add(studentsSection);
+        dataSplitContainer.Panel2.Controls.Add(gradesSection);
+        mainLayout.Controls.Add(dataSplitContainer, 0, 3);
 
         ResumeLayout(false);
     }
 
-    private static void ThemTruongNhap(
-        TableLayoutPanel bang,
-        string tenNhan,
-        Control oNhap,
-        int cotNhan,
-        int dong)
+    // Tạo một nhãn và ô nhập liệu trong bố cục dạng bảng.
+    private static void AddLabeledInput(
+        TableLayoutPanel layout,
+        string labelText,
+        Control input,
+        int labelColumn,
+        int row)
     {
-        var nhan = new Label
+        var label = new Label
         {
-            Text = tenNhan,
+            Text = labelText,
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
         };
-        oNhap.Dock = DockStyle.Fill;
-        bang.Controls.Add(nhan, cotNhan, dong);
-        bang.Controls.Add(oNhap, cotNhan + 1, dong);
+        input.Dock = DockStyle.Fill;
+        layout.Controls.Add(label, labelColumn, row);
+        layout.Controls.Add(input, labelColumn + 1, row);
     }
 
-    private static void CauHinhNut(Button nut, string noiDung)
+    // Cấu hình giao diện chung cho nút.
+    private static void ConfigureButton(Button button, string text)
     {
-        nut.Text = noiDung;
-        nut.AutoSize = true;
-        nut.MinimumSize = new Size(92, 32);
-        nut.Margin = new Padding(3, 5, 6, 3);
+        button.Text = text;
+        button.AutoSize = true;
+        button.MinimumSize = new Size(92, 32);
+        button.Margin = new Padding(3, 5, 6, 3);
     }
 
-    private static void CauHinhBang(DataGridView bang)
+    // Cấu hình chung cho bảng dữ liệu.
+    private static void ConfigureGrid(DataGridView grid)
     {
-        bang.Dock = DockStyle.Fill;
-        bang.ReadOnly = true;
-        bang.AllowUserToAddRows = false;
-        bang.AllowUserToDeleteRows = false;
-        bang.AllowUserToResizeRows = false;
-        bang.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        bang.MultiSelect = false;
-        bang.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        bang.RowHeadersVisible = false;
-        bang.BackgroundColor = Color.White;
-        bang.BorderStyle = BorderStyle.Fixed3D;
-        bang.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+        grid.Dock = DockStyle.Fill;
+        grid.ReadOnly = true;
+        grid.AllowUserToAddRows = false;
+        grid.AllowUserToDeleteRows = false;
+        grid.AllowUserToResizeRows = false;
+        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        grid.MultiSelect = false;
+        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        grid.RowHeadersVisible = false;
+        grid.BackgroundColor = Color.White;
+        grid.BorderStyle = BorderStyle.Fixed3D;
+        grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
     }
 
-    private static Control TaoKhungBang(string tieuDe, DataGridView bang)
+    // Tạo component gồm tiêu đề và bảng dữ liệu.
+    private static Control CreateGridSection(string title, DataGridView grid)
     {
-        var khung = new TableLayoutPanel
+        var sectionLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
             Padding = new Padding(0, 4, 0, 4),
         };
-        khung.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        khung.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        khung.Controls.Add(new Label
+        sectionLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        sectionLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        sectionLayout.Controls.Add(new Label
         {
-            Text = tieuDe,
+            Text = title,
             Dock = DockStyle.Fill,
             Font = new Font("Segoe UI", 9F, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleLeft,
         }, 0, 0);
-        khung.Controls.Add(bang, 0, 1);
-        return khung;
-
-
+        sectionLayout.Controls.Add(grid, 0, 1);
+        return sectionLayout;
     }
 }
