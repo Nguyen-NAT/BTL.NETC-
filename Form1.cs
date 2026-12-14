@@ -14,13 +14,14 @@ public partial class Form1 : Form
     private bool _loadingStudents = false;
     private bool _loadingGrades = false;
 
+
     public Form1()
     {
         InitializeComponent();
 
         // khởi tạo các func cho từng nút 
         connectButton.Click += ConnectButton_Click;
-        disconnectButton.Click += (_, _) => Disconnect();
+        disconnectButton.Click += DisconnectButton_Click;
 
         addStudentButton.Click += AddStudent;
         updateStudentButton.Click += UpdateStudent;
@@ -33,52 +34,82 @@ public partial class Form1 : Form
         finalScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
 
         // check mỗi lần chọn sinh viên trong studentsGrid, nếu không đang load crud dữ liệu sinh viên thì load thông tin sinh viên và điểm của sinh viên đó
-        studentsGrid.SelectionChanged += (_, _) =>
-        {
-            if (!_loadingStudents)
-            {
-                try
-                {
-                    LoadSelectedStudent();
-                }
-                catch (Exception exception)
-                {
-                    ShowDatabaseError(exception);
-                }
-            }
-        };
+        studentsGrid.SelectionChanged += StudentsGrid_SelectionChanged;
 
         // check mỗi lần chọn môn học trong gradesGrid, nếu không đang load crud dữ liệu môn học thì load thông tin môn học và điểm của môn học đó
-        gradesGrid.SelectionChanged += (_, _) =>
-        {
-            if (!_loadingGrades)
-            {
-                ShowSelectedGrade();
-            }
-        };
+        gradesGrid.SelectionChanged += GradesGrid_SelectionChanged;
 
         // mỗi lần thay đổi nội dung trong searchTextBox, nếu đang kết nối SQL Server thì load lại danh sách sinh viên
-        searchTextBox.TextChanged += (_, _) =>
-        {
-            if (_connection is { State: ConnectionState.Open })
-            {
-                try
-                {
-                    LoadStudents();
-                }
-                catch (Exception exception)
-                {
-                    ShowDatabaseError(exception);
-                }
-            }
-        };
+        searchTextBox.TextChanged += SearchTextBox_TextChanged;
 
         // khi khởi tạo form, các nút thao tác với cơ sở dữ liệu đều bị vô hiệu hóa cho đến khi kết nối với db
         SetDatabaseControlsEnabled(false);
     }
 
+    #region Xử lý event khi UI thay đổi
+
+    private void DisconnectButton_Click(object? sender, EventArgs e)
+    {
+        // if (_connection != null)
+        // {
+        //     _connection.Dispose();
+        // }
+        _connection?.Dispose();
+        _connection = null;
+        _bus = null;
+
+        connectButton.Enabled = true;
+        disconnectButton.Enabled = false;
+        SetDatabaseControlsEnabled(false);
+        studentsGrid.DataSource = null;
+        gradesGrid.DataSource = null;
+        ClearStudentInputs();
+        ClearGradeInputs();
+        statusLabel.Text = "Đã ngắt kết nối SQL Server";
+    }
+
+    private void StudentsGrid_SelectionChanged(object? sender, EventArgs e)
+    {
+        if (_loadingStudents == false)
+        {
+            try
+            {
+                LoadSelectedStudent();
+            }
+            catch (Exception exception)
+            {
+                ShowDatabaseError(exception);
+            }
+        }
+    }
+
+    private void GradesGrid_SelectionChanged(object? sender, EventArgs e)
+    {
+        if (_loadingGrades == false)
+        {
+            ShowSelectedGrade();
+        }
+    }
+
+    private void SearchTextBox_TextChanged(object? sender, EventArgs e)
+    {
+        if (IsDatabaseConnected())
+        {
+            try
+            {
+                LoadStudents();
+            }
+            catch (Exception exception)
+            {
+                ShowDatabaseError(exception);
+            }
+        }
+    }
+
+    #endregion
 
 
+    #region Kết nối SQL Server
 
     // kết nối SQL Server, nếu kết nối thành công thì tạo các bảng cần thiết và load danh sách sinh viên
     // do đó khi sử dụng ở máy khác các table sẽ được tạo tự động nếu chưa tồn tại
@@ -94,17 +125,22 @@ public partial class Form1 : Form
         {
             _connection = new SqlConnection(ConnectionString);
             await _connection.OpenAsync();
-            _bus = new BUS(new DAL(_connection));
+            _bus = new BUS(_connection);
             await _bus.InitializeAsync();
 
             // lấy danh sách lớp và sinh viên từ db để load vào combobox và datagridview
             LoadClasses();
+            LoadCourses();
             LoadStudents();
             statusLabel.Text = "Đã kết nối SQL Server";
         }
         catch (Exception exception)
         {
-            _connection?.Dispose();
+            if (_connection != null)
+            {
+                _connection.Dispose();
+            }
+
             _connection = null;
             _bus = null;
             statusLabel.Text = "Kết nối SQL Server thất bại";
@@ -116,32 +152,25 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
 
-    private void Disconnect()
-    {
-        _connection?.Dispose();
-        _connection = null;
-        _bus = null;
-        connectButton.Enabled = true;
-        disconnectButton.Enabled = false;
-        SetDatabaseControlsEnabled(false);
-        studentsGrid.DataSource = null;
-        gradesGrid.DataSource = null;
-        ClearStudentInputs();
-        ClearGradeInputs();
-        statusLabel.Text = "Đã ngắt kết nối SQL Server";
-    }
-    
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        _connection?.Dispose();
+        if (_connection != null)
+        {
+            _connection.Dispose();
+        }
+
         _bus = null;
         base.OnFormClosed(e);
     }
 
+    #endregion
+
+    #region load data lên giao diện
 
     private void LoadClasses(string? selectedClassName = null)
     {
@@ -149,7 +178,27 @@ public partial class Form1 : Form
         classNameComboBox.DisplayMember = "ClassName";
         classNameComboBox.ValueMember = "ClassId";
         classNameComboBox.SelectedIndex = -1;
-        classNameComboBox.Text = selectedClassName ?? "";
+
+        if (selectedClassName == null)
+        {
+            selectedClassName = "";
+        }
+
+        classNameComboBox.Text = selectedClassName;
+    }
+
+    private void LoadCourses(string? selectedCourseName = null)
+    {
+        courseNameComboBox.DataSource = GetBus().LoadCourses();
+        courseNameComboBox.DisplayMember = "CourseName";
+        courseNameComboBox.SelectedIndex = -1;
+
+        if (selectedCourseName == null)
+        {
+            selectedCourseName = "";
+        }
+
+        courseNameComboBox.Text = selectedCourseName;
     }
 
     private void LoadStudents(string? selectedStudentId = null, bool selectFirstRow = true)
@@ -163,7 +212,7 @@ public partial class Form1 : Form
             studentsGrid.ClearSelection();
 
             DataGridViewRow? selectedRow = null;
-            if (!string.IsNullOrWhiteSpace(selectedStudentId))
+            if (string.IsNullOrWhiteSpace(selectedStudentId) == false)
             {
                 foreach (DataGridViewRow row in studentsGrid.Rows)
                 {
@@ -175,12 +224,12 @@ public partial class Form1 : Form
                 }
             }
 
-            if (selectedRow is null && selectFirstRow && studentsGrid.Rows.Count > 0)
+            if (selectedRow == null && selectFirstRow && studentsGrid.Rows.Count > 0)
             {
                 selectedRow = studentsGrid.Rows[0];
             }
 
-            if (selectedRow is not null)
+            if (selectedRow != null)
             {
                 selectedRow.Selected = true;
                 studentsGrid.CurrentCell = selectedRow.Cells["StudentId"];
@@ -198,26 +247,7 @@ public partial class Form1 : Form
         LoadSelectedStudent();
     }
 
-    private void LoadSelectedStudent()
-    {
-        // Nếu không có hàng nào được chọn hoặc hàng hiện tại là hàng mới, xóa thông tin sinh viên và điểm ở UI 
-        if (studentsGrid.CurrentRow is not { IsNewRow: false } row)
-        {
-            ClearStudentInputs();
-            ClearGradeInputs();
-            _loadingGrades = true;
-            gradesGrid.DataSource = null;
-            _loadingGrades = false;
-            return;
-        }
-        // ngược lại lấy thông tin sinh viên từ hàng hiện tại và load điểm của sinh viên đó
-        studentIdTextBox.Text = Convert.ToString(row.Cells["StudentId"].Value);
-        studentNameTextBox.Text = Convert.ToString(row.Cells["FullName"].Value); // ?? "";
-        classNameComboBox.Text = Convert.ToString(row.Cells["ClassName"].Value) ?? "";
-        LoadGrades(studentIdTextBox.Text);
-    }
-
-    private void LoadGrades(string studentId)
+     private void LoadGrades(string studentId)
     {
         var grades = GetBus().LoadGrades(studentId);
 
@@ -236,6 +266,30 @@ public partial class Form1 : Form
         ClearGradeInputs();
     }
 
+    private void LoadSelectedStudent()
+    {
+        // Nếu không có hàng nào được chọn hoặc hàng hiện tại là hàng mới, xóa thông tin sinh viên và điểm ở UI
+        DataGridViewRow? row = studentsGrid.CurrentRow;
+        if (row == null || row.IsNewRow)
+        {
+            ClearStudentInputs();
+            ClearGradeInputs();
+            _loadingGrades = true;
+            gradesGrid.DataSource = null;
+            _loadingGrades = false;
+            return;
+        }
+        // ngược lại lấy thông tin sinh viên từ hàng hiện tại và load điểm của sinh viên đó
+        studentIdTextBox.Text = GetCellText(row, "StudentId");
+        studentNameTextBox.Text = GetCellText(row, "FullName");
+        classNameComboBox.Text = GetCellText(row, "ClassName");
+        LoadGrades(studentIdTextBox.Text);
+    }
+
+    #endregion
+
+    #region Hiển thị điểm
+
     private void ShowSelectedGrade()
     {
         if (gradesGrid.SelectedRows.Count == 0)
@@ -245,19 +299,11 @@ public partial class Form1 : Form
         }
 
         var row = gradesGrid.SelectedRows[0];
-        courseNameTextBox.Text = Convert.ToString(row.Cells["CourseName"].Value) ?? "";
-        attendanceScoreTextBox.Text = Convert.ToString(
-            row.Cells["AttendanceScore"].Value,
-            CultureInfo.CurrentCulture) ?? "";
-        midtermScoreTextBox.Text = Convert.ToString(
-            row.Cells["MidtermScore"].Value,
-            CultureInfo.CurrentCulture) ?? "";
-        finalScoreTextBox.Text = Convert.ToString(
-            row.Cells["FinalScore"].Value,
-            CultureInfo.CurrentCulture) ?? "";
-        courseScoreTextBox.Text = Convert.ToString(
-            row.Cells["CourseScore"].Value,
-            CultureInfo.CurrentCulture) ?? "";
+        courseNameComboBox.Text = GetCellText(row, "CourseName");
+        attendanceScoreTextBox.Text = GetCellText(row, "AttendanceScore");
+        midtermScoreTextBox.Text = GetCellText(row, "MidtermScore");
+        finalScoreTextBox.Text = GetCellText(row, "FinalScore");
+        courseScoreTextBox.Text = GetCellText(row, "CourseScore");
     }
 
     private void ScoreTextBox_TextChanged(object? sender, EventArgs e)
@@ -266,9 +312,21 @@ public partial class Form1 : Form
             attendanceScoreTextBox.Text,
             midtermScoreTextBox.Text,
             finalScoreTextBox.Text);
-        courseScoreTextBox.Text =
-            courseScore?.ToString("0.00", CultureInfo.CurrentCulture) ?? "";
+        if (courseScore.HasValue)
+        {
+            courseScoreTextBox.Text = courseScore.Value.ToString(
+                "0.00",
+                CultureInfo.CurrentCulture);
+        }
+        else
+        {
+            courseScoreTextBox.Clear();
+        }
     }
+
+    #endregion
+
+    #region Thao tác với sinh viên
 
     private async void AddStudent(object? sender, EventArgs e)
     {
@@ -290,7 +348,7 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
 
@@ -300,7 +358,7 @@ public partial class Form1 : Form
         try
         {
             var originalStudentId = GetSelectedStudentId();
-            if (originalStudentId is null)
+            if (originalStudentId == null)
             {
                 statusLabel.Text = "Vui lòng chọn sinh viên cần cập nhật";
                 return;
@@ -325,7 +383,7 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
 
@@ -335,7 +393,7 @@ public partial class Form1 : Form
         try
         {
             var studentId = GetSelectedStudentId();
-            if (studentId is null)
+            if (studentId == null)
             {
                 statusLabel.Text = "Vui lòng chọn sinh viên cần xóa";
                 return;
@@ -361,9 +419,14 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
+
+    #endregion
+
+    #region Thao tác điểm
+
     // lưu điểm sinh viên, nếu môn học chưa tồn tại thì thêm môn học mới vào bảng Courses
     private async void SaveGrade(object? sender, EventArgs e)
     {
@@ -372,8 +435,8 @@ public partial class Form1 : Form
         {
             // xử lý điểm 1.1 và 1,1 như nhau và thành 1.1, vì vậy thay dấu phẩy bằng dấu chấm trước khi parse
             var studentId = GetSelectedStudentId();
-            var courseName = courseNameTextBox.Text.Trim();
-            if (studentId is null)
+            var courseName = courseNameComboBox.Text.Trim();
+            if (studentId == null)
             {
                 statusLabel.Text = "Vui lòng chọn sinh viên trước khi lưu điểm";
                 return;
@@ -386,6 +449,7 @@ public partial class Form1 : Form
                 midtermScoreTextBox.Text,
                 finalScoreTextBox.Text);
 
+            LoadCourses(courseName);
             LoadStudents(studentId);
             statusLabel.Text = "Đã lưu điểm môn học";
         }
@@ -395,7 +459,7 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
 
@@ -405,7 +469,13 @@ public partial class Form1 : Form
         try
         {
             var studentId = GetSelectedStudentId();
-            if (studentId is null || gradesGrid.SelectedRows.Count == 0)
+            if (studentId == null)
+            {
+                statusLabel.Text = "Vui lòng chọn sinh viên và môn học cần xóa";
+                return;
+            }
+
+            if (gradesGrid.SelectedRows.Count == 0)
             {
                 statusLabel.Text = "Vui lòng chọn sinh viên và môn học cần xóa";
                 return;
@@ -430,6 +500,7 @@ public partial class Form1 : Form
 
             await GetBus().DeleteCourseGradeAsync(studentId, courseName);
 
+            LoadCourses();
             LoadStudents(studentId);
             statusLabel.Text = "Đã xóa điểm môn học";
         }
@@ -439,9 +510,13 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
+
+    #endregion
+
+    #region Hàm hỗ trợ
 
     private void ClearSelectionAndRefresh(object? sender, EventArgs e)
     {
@@ -462,18 +537,12 @@ public partial class Form1 : Form
         }
         finally
         {
-            SetDatabaseControlsEnabled(_connection is { State: ConnectionState.Open });
+            SetDatabaseControlsEnabled(IsDatabaseConnected());
         }
     }
 
     private void ShowDatabaseError(Exception exception)
     {
-        if (exception is ArgumentException)
-        {
-            statusLabel.Text = exception.Message;
-            return;
-        }
-
         statusLabel.Text = "Thao tác với dữ liệu thất bại";
         MessageBox.Show(
             exception.Message,
@@ -484,7 +553,7 @@ public partial class Form1 : Form
 
     private BUS GetBus()
     {
-        if (_bus is not null)
+        if (_bus != null)
         {
             return _bus;
         }
@@ -494,24 +563,64 @@ public partial class Form1 : Form
 
     private string? GetSelectedStudentId()
     {
-        var row = studentsGrid.CurrentRow;
+        DataGridViewRow? row = studentsGrid.CurrentRow;
         // Nếu không có hàng nào được chọn hoặc hàng hiện tại là hàng mới, trả về null
-        if (row is null || row.IsNewRow)
+        if (row == null || row.IsNewRow)
         {
             return null;
         }
         // Trả về giá trị của cột "StudentId" của hàng hiện tại
-        return Convert.ToString(row.Cells["StudentId"].Value);
+        return GetCellText(row, "StudentId");
+    }
+
+    private string GetCellText(DataGridViewRow row, string columnName)
+    {
+        string? value = Convert.ToString(
+            row.Cells[columnName].Value,
+            CultureInfo.CurrentCulture);
+
+        if (value == null)
+        {
+            return "";
+        }
+
+        return value;
+    }
+
+    private bool IsDatabaseConnected()
+    {
+        if (_connection == null)
+        {
+            return false;
+        }
+
+        return _connection.State == ConnectionState.Open;
     }
 
     private void SetDatabaseControlsEnabled(bool enabled)
     {
-        connectButton.Enabled = !enabled && _connection is null;
-        disconnectButton.Enabled = enabled && _connection is { State: ConnectionState.Open };
+        connectButton.Enabled = false;
+        if (enabled == false)
+        {
+            if (_connection == null)
+            {
+                connectButton.Enabled = true;
+            }
+        }
+
+        disconnectButton.Enabled = false;
+        if (enabled)
+        {
+            if (IsDatabaseConnected())
+            {
+                disconnectButton.Enabled = true;
+            }
+        }
+
         studentIdTextBox.Enabled = enabled;
         studentNameTextBox.Enabled = enabled;
         classNameComboBox.Enabled = enabled;
-        courseNameTextBox.Enabled = enabled;
+        courseNameComboBox.Enabled = enabled;
         attendanceScoreTextBox.Enabled = enabled;
         midtermScoreTextBox.Enabled = enabled;
         finalScoreTextBox.Enabled = enabled;
@@ -537,10 +646,13 @@ public partial class Form1 : Form
 
     private void ClearGradeInputs()
     {
-        courseNameTextBox.Clear();
+        courseNameComboBox.SelectedIndex = -1;
+        courseNameComboBox.Text = "";
         attendanceScoreTextBox.Clear();
         midtermScoreTextBox.Clear();
         finalScoreTextBox.Clear();
         courseScoreTextBox.Clear();
     }
+
+    #endregion
 }

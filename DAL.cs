@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 
 namespace BTL.NETC_;
 
-internal sealed class DAL
+class DAL
 {
     private readonly SqlConnection _connection;
 
@@ -13,80 +13,42 @@ internal sealed class DAL
     }
 
 
-    // function này sẽ tạo các bảng nếu chưa tồn tại, hoặc cập nhật các bảng nếu có thay đổi về cấu trúc
     public async Task CreateTablesAsync()
     {
         const string query = """
-            IF OBJECT_ID(N'dbo.Classes', N'U') IS NULL
-            BEGIN
+            IF OBJECT_ID('dbo.Classes', 'U') IS NULL
                 CREATE TABLE dbo.Classes
                 (
-                    ClassId INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                    ClassId INT IDENTITY(1,1) PRIMARY KEY,
                     ClassName NVARCHAR(100) NOT NULL UNIQUE
                 );
-            END;
 
-            IF OBJECT_ID(N'dbo.Students', N'U') IS NULL
-            BEGIN
+            IF OBJECT_ID('dbo.Students', 'U') IS NULL
                 CREATE TABLE dbo.Students
                 (
-                    StudentId NVARCHAR(50) NOT NULL PRIMARY KEY,
+                    StudentId NVARCHAR(50) PRIMARY KEY,
                     FullName NVARCHAR(150) NOT NULL,
-                    ClassId INT NOT NULL,
-                    FOREIGN KEY (ClassId) REFERENCES dbo.Classes(ClassId)
+                    ClassId INT NOT NULL REFERENCES dbo.Classes(ClassId)
                 );
-            END
-            ELSE IF COL_LENGTH(N'dbo.Students', N'ClassId') IS NULL
 
-            BEGIN
-                EXEC(N'
-                    INSERT INTO dbo.Classes (ClassName)
-                    SELECT DISTINCT LTRIM(RTRIM(s.ClassName))
-                    FROM dbo.Students AS s
-                    WHERE NOT EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.Classes AS c
-                        WHERE c.ClassName = LTRIM(RTRIM(s.ClassName))
-                    );');
-                EXEC(N'ALTER TABLE dbo.Students ADD ClassId INT NULL;');
-                EXEC(N'
-                    UPDATE s
-                    SET ClassId = c.ClassId
-                    FROM dbo.Students AS s
-                    INNER JOIN dbo.Classes AS c
-                        ON c.ClassName = LTRIM(RTRIM(s.ClassName));');
-                EXEC(N'ALTER TABLE dbo.Students ALTER COLUMN ClassId INT NOT NULL;');
-                EXEC(N'
-                    ALTER TABLE dbo.Students
-                        ADD CONSTRAINT FK_Students_Classes
-                        FOREIGN KEY (ClassId) REFERENCES dbo.Classes(ClassId);');
-                EXEC(N'ALTER TABLE dbo.Students DROP COLUMN ClassName;');
-            END;
-
-            IF OBJECT_ID(N'dbo.Courses', N'U') IS NULL
-
-            BEGIN
+            IF OBJECT_ID('dbo.Courses', 'U') IS NULL
                 CREATE TABLE dbo.Courses
                 (
                     CourseId INT IDENTITY(1,1) PRIMARY KEY,
                     CourseName NVARCHAR(150) NOT NULL UNIQUE
                 );
-            END;
 
-            IF OBJECT_ID(N'dbo.Grades', N'U') IS NULL
-
-            BEGIN
+            IF OBJECT_ID('dbo.Grades', 'U') IS NULL
                 CREATE TABLE dbo.Grades
                 (
                     StudentId NVARCHAR(50) NOT NULL,
                     CourseId INT NOT NULL,
                     AttendanceScore DECIMAL(4,2) NOT NULL
-                        CONSTRAINT CK_Grades_AttendanceScore CHECK (AttendanceScore BETWEEN 0 AND 10),
+                        CHECK (AttendanceScore BETWEEN 0 AND 10),
                     MidtermScore DECIMAL(4,2) NOT NULL
-                        CONSTRAINT CK_Grades_MidtermScore CHECK (MidtermScore BETWEEN 0 AND 10),
+                        CHECK (MidtermScore BETWEEN 0 AND 10),
                     FinalScore DECIMAL(4,2) NOT NULL
-                        CONSTRAINT CK_Grades_FinalScore CHECK (FinalScore BETWEEN 0 AND 10),
+                        CHECK (FinalScore BETWEEN 0 AND 10),
                     CourseScore AS CAST(ROUND(
                         AttendanceScore * 0.10
                         + MidtermScore * 0.30
@@ -97,64 +59,14 @@ internal sealed class DAL
                     FOREIGN KEY (CourseId) REFERENCES dbo.Courses(CourseId)
                         ON DELETE CASCADE
                 );
-            END
-            ELSE IF COL_LENGTH(N'dbo.Grades', N'AttendanceScore') IS NULL
-
-            BEGIN
-                DECLARE @ScoreConstraint SYSNAME;
-                SELECT @ScoreConstraint = name
-                FROM sys.check_constraints
-                WHERE parent_object_id = OBJECT_ID(N'dbo.Grades')
-                    AND definition LIKE N'%Score%';
-
-                IF @ScoreConstraint IS NOT NULL
-                BEGIN
-                    DECLARE @DropConstraintSql NVARCHAR(MAX);
-                    SET @DropConstraintSql =
-                        N'ALTER TABLE dbo.Grades DROP CONSTRAINT '
-                        + QUOTENAME(@ScoreConstraint);
-                    EXEC(@DropConstraintSql);
-                END;
-
-                EXEC(N'
-                    ALTER TABLE dbo.Grades
-                        ADD AttendanceScore DECIMAL(4,2) NULL,
-                            MidtermScore DECIMAL(4,2) NULL,
-                            FinalScore DECIMAL(4,2) NULL;');
-                EXEC(N'
-                    UPDATE dbo.Grades
-                    SET AttendanceScore = Score,
-                        MidtermScore = Score,
-                        FinalScore = Score;');
-                EXEC(N'ALTER TABLE dbo.Grades ALTER COLUMN AttendanceScore DECIMAL(4,2) NOT NULL;');
-                EXEC(N'ALTER TABLE dbo.Grades ALTER COLUMN MidtermScore DECIMAL(4,2) NOT NULL;');
-                EXEC(N'ALTER TABLE dbo.Grades ALTER COLUMN FinalScore DECIMAL(4,2) NOT NULL;');
-                EXEC(N'
-                    ALTER TABLE dbo.Grades
-                        ADD CONSTRAINT CK_Grades_AttendanceScore
-                            CHECK (AttendanceScore BETWEEN 0 AND 10),
-                            CONSTRAINT CK_Grades_MidtermScore
-                            CHECK (MidtermScore BETWEEN 0 AND 10),
-                            CONSTRAINT CK_Grades_FinalScore
-                            CHECK (FinalScore BETWEEN 0 AND 10);');
-                EXEC(N'ALTER TABLE dbo.Grades DROP COLUMN Score;');
-                EXEC(N'
-                    ALTER TABLE dbo.Grades
-                        ADD CourseScore AS CAST(ROUND(
-                            AttendanceScore * 0.10
-                            + MidtermScore * 0.30
-                            + FinalScore * 0.60, 2) AS DECIMAL(4,2)) PERSISTED;');
-            END;
             """;
 
         using var command = new SqlCommand(query, GetOpenConnection());
         await command.ExecuteNonQueryAsync();
     }
 
-    // function này sẽ load danh sách các lớp học từ bảng Classes   
     public DataTable LoadClasses()
     {
-        // chỉ là query đơn giảm lấy hết các lớp học từ bảng Classes, sắp xếp theo tên lớp  và trả kết quả dưới dạng DataTable
         const string query = """
             SELECT ClassId, ClassName
             FROM dbo.Classes
@@ -165,6 +77,20 @@ internal sealed class DAL
         using var adapter = new SqlDataAdapter(query, GetOpenConnection());
         adapter.Fill(classes);
         return classes;
+    }
+
+    public DataTable LoadCourses()
+    {
+        const string query = """
+            SELECT CourseName
+            FROM dbo.Courses
+            ORDER BY CourseName;
+            """;
+
+        var courses = new DataTable();
+        using var adapter = new SqlDataAdapter(query, GetOpenConnection());
+        adapter.Fill(courses);
+        return courses;
     }
 
     public DataTable LoadStudents(string searchText)
@@ -206,9 +132,10 @@ internal sealed class DAL
             """;
 
         var students = new DataTable();
-        using var adapter = new SqlDataAdapter(query, GetOpenConnection());
-        adapter.SelectCommand!.Parameters.Add("@SearchPattern", SqlDbType.NVarChar, 4000).Value =
+        using var command = new SqlCommand(query, GetOpenConnection());
+        command.Parameters.Add("@SearchPattern", SqlDbType.NVarChar, 4000).Value =
             $"%{searchText.Trim()}%";
+        using var adapter = new SqlDataAdapter(command);
         adapter.Fill(students);
         return students;
     }
@@ -229,9 +156,9 @@ internal sealed class DAL
             """;
 
         var grades = new DataTable();
-        using var adapter = new SqlDataAdapter(query, GetOpenConnection());
-        adapter.SelectCommand!.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value =
-            studentId;
+        using var command = new SqlCommand(query, GetOpenConnection());
+        command.Parameters.Add("@StudentId", SqlDbType.NVarChar, 50).Value = studentId;
+        using var adapter = new SqlDataAdapter(command);
         adapter.Fill(grades);
         return grades;
     }
@@ -392,4 +319,5 @@ internal sealed class DAL
         parameter.Scale = 2;
         parameter.Value = score;
     }
+
 }

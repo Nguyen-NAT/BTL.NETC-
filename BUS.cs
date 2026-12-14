@@ -1,26 +1,31 @@
 using System.Data;
 using System.Globalization;
+using Microsoft.Data.SqlClient;
 
 namespace BTL.NETC_;
 
-internal sealed class BUS
+class BUS
 {
     private readonly DAL _dal;
 
-    public BUS(DAL dal)
+    public BUS(SqlConnection connection)
     {
-        _dal = dal;
+        _dal = new DAL(connection);
     }
 
     public Task InitializeAsync()
     {
-        // tạo các bảng(table của sql) nếu chưa tồn tại
         return _dal.CreateTablesAsync();
     }
 
     public DataTable LoadClasses()
     {
         return _dal.LoadClasses();
+    }
+
+    public DataTable LoadCourses()
+    {
+        return _dal.LoadCourses();
     }
 
     public DataTable LoadStudents(string searchText)
@@ -74,9 +79,17 @@ internal sealed class BUS
             throw new ArgumentException("Tên môn học không hợp lệ.");
         }
 
-        if (!TryParseScore(attendanceScoreText, out var attendanceScore)
-            || !TryParseScore(midtermScoreText, out var midtermScore)
-            || !TryParseScore(finalScoreText, out var finalScore))
+        if (TryParseScore(attendanceScoreText, out var attendanceScore) == false)
+        {
+            throw new ArgumentException("Cả ba đầu điểm phải là số từ 0 đến 10.");
+        }
+
+        if (TryParseScore(midtermScoreText, out var midtermScore) == false)
+        {
+            throw new ArgumentException("Cả ba đầu điểm phải là số từ 0 đến 10.");
+        }
+
+        if (TryParseScore(finalScoreText, out var finalScore) == false)
         {
             throw new ArgumentException("Cả ba đầu điểm phải là số từ 0 đến 10.");
         }
@@ -99,9 +112,17 @@ internal sealed class BUS
         string midtermScoreText,
         string finalScoreText)
     {
-        if (!TryParseScore(attendanceScoreText, out var attendanceScore)
-            || !TryParseScore(midtermScoreText, out var midtermScore)
-            || !TryParseScore(finalScoreText, out var finalScore))
+        if (TryParseScore(attendanceScoreText, out var attendanceScore) == false)
+        {
+            return null;
+        }
+
+        if (TryParseScore(midtermScoreText, out var midtermScore) == false)
+        {
+            return null;
+        }
+
+        if (TryParseScore(finalScoreText, out var finalScore) == false)
         {
             return null;
         }
@@ -125,11 +146,29 @@ internal sealed class BUS
 
     private static bool TryParseScore(string text, out decimal score)
     {
-        return decimal.TryParse(
-                text.Trim().Replace(',', '.'),
+        string normalizedText = text.Trim().Replace(',', '.');
+        bool parsed = decimal.TryParse(
+                normalizedText,
                 NumberStyles.Number,
                 CultureInfo.InvariantCulture,
-                out score)
-            && score is >= 0 and <= 10;
+                out score);
+
+        if (parsed == false)
+        {
+            return false;
+        }
+
+        if (score < 0)
+        {
+            return false;
+        }
+
+        if (score > 10)
+        {
+            return false;
+        }
+
+        return true;
     }
+
 }

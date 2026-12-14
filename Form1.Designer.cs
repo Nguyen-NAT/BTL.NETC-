@@ -9,7 +9,7 @@ partial class Form1
     private TextBox studentIdTextBox = new();
     private TextBox studentNameTextBox = new();
     private ComboBox classNameComboBox = new();
-    private TextBox courseNameTextBox = new();
+    private ComboBox courseNameComboBox = new();
     private TextBox attendanceScoreTextBox = new();
     private TextBox midtermScoreTextBox = new();
     private TextBox finalScoreTextBox = new();
@@ -188,7 +188,8 @@ partial class Form1
         gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
         gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
         gradeFieldsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        AddLabeledInput(gradeFieldsLayout, "Môn học:", courseNameTextBox, 0, 0);
+        courseNameComboBox.DropDownStyle = ComboBoxStyle.DropDown;
+        AddLabeledInput(gradeFieldsLayout, "Môn học:", courseNameComboBox, 0, 0);
         AddLabeledInput(gradeFieldsLayout, "CC (10%):", attendanceScoreTextBox, 2, 0);
         AddLabeledInput(gradeFieldsLayout, "GK (30%):", midtermScoreTextBox, 0, 1);
         AddLabeledInput(gradeFieldsLayout, "CK (60%):", finalScoreTextBox, 2, 1);
