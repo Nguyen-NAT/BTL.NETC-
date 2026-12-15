@@ -29,6 +29,7 @@ public partial class Form1 : Form
         saveGradeButton.Click += SaveGrade;
         deleteCourseButton.Click += DeleteCourse;
         clearSelectionButton.Click += ClearSelectionAndRefresh;
+        courseNameComboBox.SelectedIndexChanged += CourseNameComboBox_SelectedIndexChanged;
         attendanceScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
         midtermScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
         finalScoreTextBox.TextChanged += ScoreTextBox_TextChanged;
@@ -50,21 +51,40 @@ public partial class Form1 : Form
 
     private void DisconnectButton_Click(object? sender, EventArgs e)
     {
-        // if (_connection != null)
-        // {
-        //     _connection.Dispose();
-        // }
-        _connection?.Dispose();
+        var connection = _connection;
         _connection = null;
         _bus = null;
+        connection?.Dispose();
 
-        connectButton.Enabled = true;
-        disconnectButton.Enabled = false;
+        _loadingStudents = true;
+        _loadingGrades = true;
+        try
+        {
+            studentsGrid.DataSource = null;
+            studentsGrid.ClearSelection();
+            studentsGrid.CurrentCell = null;
+            gradesGrid.DataSource = null;
+            gradesGrid.ClearSelection();
+            gradesGrid.CurrentCell = null;
+
+            classNameComboBox.DataSource = null;
+            classNameComboBox.SelectedIndex = -1;
+            classNameComboBox.Text = "";
+            courseNameComboBox.DataSource = null;
+            courseNameComboBox.SelectedIndex = -1;
+            courseNameComboBox.Text = "";
+
+            searchTextBox.Clear();
+            ClearStudentInputs();
+            ClearGradeInputs();
+        }
+        finally
+        {
+            _loadingStudents = false;
+            _loadingGrades = false;
+        }
+
         SetDatabaseControlsEnabled(false);
-        studentsGrid.DataSource = null;
-        gradesGrid.DataSource = null;
-        ClearStudentInputs();
-        ClearGradeInputs();
         statusLabel.Text = "Đã ngắt kết nối SQL Server";
     }
 
@@ -201,6 +221,21 @@ public partial class Form1 : Form
         courseNameComboBox.Text = selectedCourseName;
     }
 
+    private void CourseNameComboBox_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (courseNameComboBox.SelectedItem is DataRowView selectedCourse)
+        {
+            var credits = selectedCourse["CreditCount"];
+            courseCreditsTextBox.Text = credits == DBNull.Value
+                ? ""
+                : Convert.ToString(credits, CultureInfo.CurrentCulture) ?? "";
+        }
+        else
+        {
+            courseCreditsTextBox.Clear();
+        }
+    }
+
     private void LoadStudents(string? selectedStudentId = null, bool selectFirstRow = true)
     {
         var students = GetBus().LoadStudents(searchTextBox.Text);
@@ -304,6 +339,7 @@ public partial class Form1 : Form
         midtermScoreTextBox.Text = GetCellText(row, "MidtermScore");
         finalScoreTextBox.Text = GetCellText(row, "FinalScore");
         courseScoreTextBox.Text = GetCellText(row, "CourseScore");
+        courseCreditsTextBox.Text = GetCellText(row, "CreditCount");
     }
 
     private void ScoreTextBox_TextChanged(object? sender, EventArgs e)
@@ -445,6 +481,7 @@ public partial class Form1 : Form
             await GetBus().SaveGradeAsync(
                 studentId,
                 courseName,
+                courseCreditsTextBox.Text,
                 attendanceScoreTextBox.Text,
                 midtermScoreTextBox.Text,
                 finalScoreTextBox.Text);
@@ -621,6 +658,7 @@ public partial class Form1 : Form
         studentNameTextBox.Enabled = enabled;
         classNameComboBox.Enabled = enabled;
         courseNameComboBox.Enabled = enabled;
+        courseCreditsTextBox.Enabled = enabled;
         attendanceScoreTextBox.Enabled = enabled;
         midtermScoreTextBox.Enabled = enabled;
         finalScoreTextBox.Enabled = enabled;
@@ -648,6 +686,7 @@ public partial class Form1 : Form
     {
         courseNameComboBox.SelectedIndex = -1;
         courseNameComboBox.Text = "";
+        courseCreditsTextBox.Clear();
         attendanceScoreTextBox.Clear();
         midtermScoreTextBox.Clear();
         finalScoreTextBox.Clear();

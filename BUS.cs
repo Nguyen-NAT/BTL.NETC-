@@ -64,6 +64,7 @@ class BUS
     public async Task SaveGradeAsync(
         string studentId,
         string courseName,
+        string creditsText,
         string attendanceScoreText,
         string midtermScoreText,
         string finalScoreText)
@@ -77,6 +78,11 @@ class BUS
         if (courseName.Length == 0 || courseName.Length > 150)
         {
             throw new ArgumentException("Tên môn học không hợp lệ.");
+        }
+
+        if (TryParseCredits(creditsText, out var credits) == false)
+        {
+            throw new ArgumentException("Số tín chỉ phải là số nguyên từ 1 đến 10.");
         }
 
         if (TryParseScore(attendanceScoreText, out var attendanceScore) == false)
@@ -97,6 +103,7 @@ class BUS
         await _dal.SaveGradeAsync(
             studentId,
             courseName,
+            credits,
             attendanceScore,
             midtermScore,
             finalScore);
@@ -169,6 +176,17 @@ class BUS
         }
 
         return true;
+    }
+
+    private static bool TryParseCredits(string text, out int credits)
+    {
+        bool parsed = int.TryParse(
+            text.Trim(),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out credits);
+
+        return parsed && credits is >= 1 and <= 10;
     }
 
 }
