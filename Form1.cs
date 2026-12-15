@@ -7,7 +7,7 @@ namespace BTL.NETC_;
 public partial class Form1 : Form
 {
     private const string ConnectionString =
-        "Server=DESKTOP-PNS337E\\SQLEXPRESS;Database=TEST;Trusted_Connection=true;TrustServerCertificate=True;";
+        "Server=AnhNoJoke\\SQLEXPRESS;Database=TEST;Trusted_Connection=true;TrustServerCertificate=True;";
 
     private SqlConnection? _connection = null;
     private BUS? _bus = null;
@@ -50,22 +50,33 @@ public partial class Form1 : Form
 
     private void DisconnectButton_Click(object? sender, EventArgs e)
     {
-        // if (_connection != null)
-        // {
-        //     _connection.Dispose();
-        // }
-        _connection?.Dispose();
-        _connection = null;
-        _bus = null;
+        _loadingStudents = true;
+        _loadingGrades = true;
+        try
+        {
+            _connection?.Dispose();
+            _connection = null;
+            _bus = null;
 
-        connectButton.Enabled = true;
-        disconnectButton.Enabled = false;
-        SetDatabaseControlsEnabled(false);
-        studentsGrid.DataSource = null;
-        gradesGrid.DataSource = null;
-        ClearStudentInputs();
-        ClearGradeInputs();
-        statusLabel.Text = "Đã ngắt kết nối SQL Server";
+            studentsGrid.DataSource = null;
+            studentsGrid.ClearSelection();
+            studentsGrid.CurrentCell = null;
+            gradesGrid.DataSource = null;
+            gradesGrid.ClearSelection();
+            gradesGrid.CurrentCell = null;
+            classNameComboBox.DataSource = null;
+            courseNameComboBox.DataSource = null;
+            searchTextBox.Clear();
+            ClearStudentInputs();
+            ClearGradeInputs();
+            statusLabel.Text = "Đã ngắt kết nối SQL Server";
+        }
+        finally
+        {
+            _loadingStudents = false;
+            _loadingGrades = false;
+            SetDatabaseControlsEnabled(false);
+        }
     }
 
     private void StudentsGrid_SelectionChanged(object? sender, EventArgs e)
@@ -434,13 +445,20 @@ public partial class Form1 : Form
         try
         {
             // xử lý điểm 1.1 và 1,1 như nhau và thành 1.1, vì vậy thay dấu phẩy bằng dấu chấm trước khi parse
-            var studentId = GetSelectedStudentId();
-            var courseName = courseNameComboBox.Text.Trim();
-            if (studentId == null)
+            if (studentsGrid.SelectedRows.Count == 0)
             {
-                statusLabel.Text = "Vui lòng chọn sinh viên trước khi lưu điểm";
+                statusLabel.Text = "Vui lòng chọn sinh viên trước khi thêm môn học";
                 return;
             }
+
+            var studentId = GetCellText(studentsGrid.SelectedRows[0], "StudentId");
+            if (string.IsNullOrWhiteSpace(studentId))
+            {
+                statusLabel.Text = "Vui lòng chọn sinh viên trước khi thêm môn học";
+                return;
+            }
+
+            var courseName = courseNameComboBox.Text.Trim();
 
             await GetBus().SaveGradeAsync(
                 studentId,
